@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Price Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="page-shell">
+    <header class="hero-header">
+      <div class="brand-row">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+          </svg>
+        </div>
+        <h1>Flight Price Predictor</h1>
+      </div>
+      <p class="subtitle">Estimate domestic Indian airfares across airlines, cabin classes, and booking windows.</p>
+    </header>
+
+    <section class="workspace-grid">
+      <!-- Form Card -->
+      <form id="predict-form" class="card form-card" novalidate>
+        <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+        <!-- Route: From / Swap / To -->
+        <div class="route-row">
+          <div class="field-group">
+            <label for="from-city">From</label>
+            <select id="from-city" name="from" required>
+              {% for city in cities %}
+              <option value="{{ city }}" {% if city == 'Delhi' %}selected{% endif %}>{{ city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            id="swap-cities-btn"
+            class="swap-btn"
+            title="Swap origin and destination"
+            aria-label="Swap origin and destination cities"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 16V4M7 4L3 8M7 4L11 8" />
+              <path d="M17 8v12M17 20l4-4M17 20l-4-4" />
+            </svg>
+          </button>
+
+          <div class="field-group">
+            <label for="to-city">To</label>
+            <select id="to-city" name="to" required>
+              {% for city in cities %}
+              <option value="{{ city }}" {% if city == 'Mumbai' %}selected{% endif %}>{{ city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Airline & Cabin Class -->
+        <div class="two-col">
+          <div class="field-group">
+            <label for="airline">Airline</label>
+            <select id="airline" name="airline" required>
+              {% for airline in airlines %}
+              <option value="{{ airline }}" {% if airline == 'Vistara' %}selected{% endif %}>{{ airline }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>Cabin Class</label>
+            <div class="segmented-control" role="radiogroup" aria-label="Cabin Class">
+              {% for val, label in classes %}
+              <input
+                type="radio"
+                id="class-{{ val }}"
+                name="Class"
+                value="{{ val }}"
+                {% if val == 0 %}checked{% endif %}
+              />
+              <label for="class-{{ val }}">{{ label }}</label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Departure & Arrival Time Windows -->
+        <div class="two-col">
+          <div class="field-group">
+            <label for="dep-time">Departure Window</label>
+            <select id="dep-time" name="dep_time" required>
+              {% for key, label in time_slots %}
+              <option value="{{ key }}" {% if key == 'Morning' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="arr-time">Arrival Window</label>
+            <select id="arr-time" name="arr_time" required>
+              {% for key, label in time_slots %}
+              <option value="{{ key }}" {% if key == 'Afternoon' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Stops Pill Buttons -->
+        <div class="field-group">
+          <label>Stops</label>
+          <div class="pill-group" role="radiogroup" aria-label="Number of stops">
+            {% for val, label in stops %}
+            <input
+              type="radio"
+              id="stop-{{ val }}"
+              name="stop"
+              value="{{ val }}"
+              {% if val == 0 %}checked{% endif %}
+            />
+            <label for="stop-{{ val }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Days Until Departure (Slider + Number Input) -->
+        <div class="field-group">
+          <div class="label-row">
+            <label for="days-left-range">Days Until Departure</label>
+            <div class="inline-number-wrap">
+              <input
+                type="number"
+                id="days-left-num"
+                name="days_left"
+                min="1"
+                max="49"
+                value="14"
+                required
+              />
+              <span class="unit-tag">days</span>
+            </div>
+          </div>
+          <input
+            type="range"
+            id="days-left-range"
+            min="1"
+            max="49"
+            value="14"
+            aria-label="Days until departure slider"
+          />
+          <div class="range-scale">
+            <span>1 day (Urgent)</span>
+            <span>25 days</span>
+            <span>49 days (Early)</span>
+          </div>
+        </div>
+
+        <!-- Flight Duration (Hours + Minutes) -->
+        <div class="field-group">
+          <div class="label-row">
+            <label>Flight Duration</label>
+            <span id="duration-summary" class="helper-badge">135 mins total</span>
+          </div>
+          <div class="duration-inputs">
+            <div class="duration-box">
+              <input
+                type="number"
+                id="duration-hours"
+                min="0"
+                max="50"
+                value="2"
+                required
+              />
+              <span>hrs</span>
+            </div>
+            <div class="duration-box">
+              <input
+                type="number"
+                id="duration-minutes"
+                min="0"
+                max="55"
+                step="5"
+                value="15"
+                required
+              />
+              <span>mins</span>
+            </div>
+          </div>
+          <p class="field-hint">Minimum total duration is 30 minutes (0h 30m – 50h 55m).</p>
+        </div>
+
+        <button type="submit" id="predict-btn" class="submit-btn">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span class="btn-text">Predict Flight Fare</span>
+        </button>
+      </form>
+
+      <!-- Boarding-Pass Result Card -->
+      <aside class="card boarding-pass" id="result-card" aria-live="polite">
+        <div class="bp-band">
+          <span class="bp-kicker">BOARDING PASS · FARE ESTIMATE</span>
+          <span class="bp-class-pill" id="bp-class">ECONOMY</span>
+        </div>
+
+        <div class="bp-top">
+          <div class="bp-route">
+            <div class="bp-city">
+              <span class="bp-code" id="bp-from-code">DEL</span>
+              <span class="bp-name" id="bp-from-name">Delhi</span>
+            </div>
+
+            <div class="bp-flight-line">
+              <span class="bp-dot"></span>
+              <span class="bp-dashes"></span>
+              <svg class="bp-plane" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+              </svg>
+              <span class="bp-dashes"></span>
+              <span class="bp-dot"></span>
+            </div>
+
+            <div class="bp-city bp-city-right">
+              <span class="bp-code" id="bp-to-code">BOM</span>
+              <span class="bp-name" id="bp-to-name">Mumbai</span>
+            </div>
+          </div>
+
+          <div class="bp-price-block" id="bp-price-block">
+            <span class="bp-price-label">Predicted Ticket Price</span>
+            <div class="bp-price placeholder" id="bp-price">—</div>
+            <p class="bp-empty-note" id="bp-empty-note">
+              Configure your route and click <strong>Predict Flight Fare</strong> to generate an estimate.
+            </p>
+          </div>
+        </div>
+
+        <div class="bp-tear" aria-hidden="true">
+          <span class="notch notch-left"></span>
+          <span class="tear-line"></span>
+          <span class="notch notch-right"></span>
+        </div>
+
+        <div class="bp-bottom">
+          <div class="bp-meta-grid">
+            <div class="bp-meta-item">
+              <span class="meta-label">AIRLINE</span>
+              <span class="meta-value" id="bp-airline">Vistara</span>
+            </div>
+            <div class="bp-meta-item">
+              <span class="meta-label">STOPS</span>
+              <span class="meta-value" id="bp-stops">Non-stop</span>
+            </div>
+            <div class="bp-meta-item">
+              <span class="meta-label">DURATION</span>
+              <span class="meta-value" id="bp-duration">2h 15m</span>
+            </div>
+            <div class="bp-meta-item">
+              <span class="meta-label">BOOKING WINDOW</span>
+              <span class="meta-value" id="bp-days">14 days left</span>
+            </div>
+            <div class="bp-meta-item">
+              <span class="meta-label">DEPARTURE</span>
+              <span class="meta-value" id="bp-dep">Morning</span>
+            </div>
+            <div class="bp-meta-item">
+              <span class="meta-label">ARRIVAL</span>
+              <span class="meta-value" id="bp-arr">Afternoon</span>
+            </div>
+          </div>
+
+          <div class="bp-footer">
+            <span class="model-meta">Poly-Ridge Pipeline · R² = 0.95</span>
+            <span class="bp-currency">INR · Estimated</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
